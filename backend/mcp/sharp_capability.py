@@ -1,20 +1,36 @@
 """SHARP-on-MCP capability declaration.
 
-Per `https://sharponmcp.com` and `https://docs.promptopinion.ai/fhir-context/mcp-fhir-context`,
-an MCP server that wants to receive FHIR context from Prompt Opinion must declare the
-`ai.promptopinion/fhir-context` capability in its ``initialize`` response. The capability
-lists the FHIR scopes the server needs and which are required.
+Per `https://docs.promptopinion.ai/fhir-context/mcp-fhir-context` and the official C# sample
+at `https://github.com/prompt-opinion/po-community-mcp` (see ``ServiceCollectionExtensions.cs``
+and ``FhirContextExtensionModel.cs``), Prompt Opinion's Marketplace Studio expects this
+exact wire shape on the ``initialize`` response::
 
-**Where the capability has to appear:** Prompt Opinion's Marketplace Studio reads the
-capability at the **top level** of ``result.capabilities`` (as a sibling of ``tools`` /
-``prompts`` / ``resources``), NOT under ``experimental``. The ``ServerCapabilities`` Pydantic
-model in the MCP SDK is configured with ``extra="allow"``, so we can set the SHARP key as an
-extra field. We do this by wrapping the lowlevel server's ``get_capabilities()`` to add the
-extra after the SDK builds the standard model.
+    "result": {
+      "capabilities": {
+        "extensions": {                           // ← under "extensions", NOT "experimental"
+          "ai.promptopinion/fhir-context": {
+            "scopes": [                           // ← ARRAY of {name, required}, NOT a dict
+              {"name": "patient/Patient.rs", "required": true},
+              {"name": "patient/Observation.rs"}
+            ]
+          }
+        }
+      }
+    }
 
-We ALSO inject the capability under ``experimental.ai.promptopinion/fhir-context`` for any
-generic MCP consumer that follows the spec convention for vendor extensions. Both placements
-cost nothing and keep us compatible with both interpretations.
+The Python MCP SDK (mcp 1.27) doesn't have an ``extensions`` field on ``ServerCapabilities``
+— it has ``experimental``. But ``ServerCapabilities.model_config = {"extra": "allow"}``, so
+we set ``extensions`` as a top-level extra on the model. The Pydantic dump then serializes
+it as a sibling of ``tools`` / ``prompts`` / ``resources``.
+
+Scope strings follow SMART-on-FHIR convention. LoopGuard reads:
+- Patient (base context — required by any patient-scoped server)
+- DiagnosticReport, ServiceRequest (for the trigger evidence)
+- Appointment, Communication, Task (for closure verification)
+- Observation (for lab-review obligations)
+
+Only ``patient/Patient.rs`` is marked required — without patient context the tools are
+inert. Everything else is best-effort.
 """
 
 from __future__ import annotations
@@ -25,11 +41,17 @@ from mcp.server.fastmcp import FastMCP
 
 SHARP_CAPABILITY_KEY = "ai.promptopinion/fhir-context"
 
-LOOPGUARD_FHIR_SCOPES: dict[str, dict[str, Any]] = {
-    # LoopGuard reads Appointment, Communication, Task, Observation, DiagnosticReport for the
-    # patient identified by X-Patient-ID; we declare patient/*.read as required.
-    "patient/*.read": {"required": True},
-}
+# SMART-on-FHIR scope strings. Each is an object with `name` and optional `required`.
+LOOPGUARD_FHIR_SCOPES: list[dict[str, Any]] = [
+    {"name": "patient/Patient.rs", "required": True},
+    {"name": "patient/DiagnosticReport.rs"},
+    {"name": "patient/ServiceRequest.rs"},
+    {"name": "patient/Appointment.rs"},
+    {"name": "patient/Communication.rs"},
+    {"name": "patient/Task.rs"},
+    {"name": "patient/Observation.rs"},
+    {"name": "offline_access"},
+]
 
 SHARP_CAPABILITY_PAYLOAD: dict[str, Any] = {
     "scopes": LOOPGUARD_FHIR_SCOPES,
@@ -41,8 +63,7 @@ SHARP_CAPABILITY: dict[str, Any] = {
 
 
 def inject_sharp_capability(server: FastMCP) -> None:
-    """Advertise the SHARP capability at both the top level of ``capabilities`` and under
-    ``capabilities.experimental``.
+    """Advertise the SHARP capability under ``capabilities.extensions`` on every ``initialize``.
 
     Idempotent — calling twice on the same server has no additional effect beyond the first.
     """
@@ -50,30 +71,19 @@ def inject_sharp_capability(server: FastMCP) -> None:
     if getattr(lowlevel, "_sharp_injected", False):
         return
 
-    # Path 1: top-level extra on `capabilities` (what Prompt Opinion's Marketplace Studio
-    # reads to flag "FHIR Context Ext Enabled: Yes").
     original_get_capabilities = lowlevel.get_capabilities
 
     def _get_capabilities_with_sharp(*args: Any, **kwargs: Any) -> Any:
         caps = original_get_capabilities(*args, **kwargs)
-        # ServerCapabilities has model_config = {"extra": "allow"} — set the extra field via
-        # __pydantic_extra__ so it survives JSON serialization at the top level.
+        # ServerCapabilities has model_config = {"extra": "allow"}. Use __pydantic_extra__
+        # to attach a top-level ``extensions`` field that nests the SHARP key. That matches
+        # the JSON shape Prompt Opinion's Marketplace Studio reads.
         if caps.__pydantic_extra__ is None:
             caps.__pydantic_extra__ = {}
-        caps.__pydantic_extra__[SHARP_CAPABILITY_KEY] = SHARP_CAPABILITY_PAYLOAD
+        existing_ext = caps.__pydantic_extra__.get("extensions") or {}
+        merged_ext = {**existing_ext, **SHARP_CAPABILITY}
+        caps.__pydantic_extra__["extensions"] = merged_ext
         return caps
 
     lowlevel.get_capabilities = _get_capabilities_with_sharp
-
-    # Path 2: also place under ``experimental`` for any consumer that follows the MCP-spec
-    # convention for vendor extensions.
-    original_create_init = lowlevel.create_initialization_options
-
-    def _create_with_sharp(*args: Any, **kwargs: Any) -> Any:
-        existing = kwargs.get("experimental_capabilities") or {}
-        merged = {**existing, **SHARP_CAPABILITY}
-        kwargs["experimental_capabilities"] = merged
-        return original_create_init(*args, **kwargs)
-
-    lowlevel.create_initialization_options = _create_with_sharp
     lowlevel._sharp_injected = True
