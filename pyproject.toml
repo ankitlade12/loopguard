@@ -1,0 +1,71 @@
+[project]
+name = "loopguard"
+version = "0.1.0"
+description = "Healthcare A2A/MCP agent that closes the loop on AI-generated clinical recommendations."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.0.0,<3.0.0",
+    "pydantic-settings>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.27.0",
+    "streamlit>=1.40.0",
+    "anthropic>=0.40.0",
+    # Phase 5 deps added when those slices land:
+    #   mcp>=1.0.0                  # MCP server SDK (Phase 5)
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.7.0",
+    "mypy>=1.11.0",
+    "pre-commit>=3.7.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["backend", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# FHIR field names are camelCase by spec (resourceType, fullUrl, serviceCategory, etc.) —
+# do not rename them or the wire format breaks.
+"backend/fhir/resources.py" = ["N815"]
+# FastAPI's idiomatic dependency injection uses Depends() in default args.
+"backend/routes/*.py" = ["B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+warn_unused_ignores = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["backend/tests"]
+addopts = "-v --strict-markers --tb=short"
+markers = [
+    "unit: fast, isolated unit tests",
+    "integration: multi-module flows with mocked LLM and FHIR client",
+    "contract: LLM I/O schema conformance against recorded transcripts",
+]
