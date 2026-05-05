@@ -1,4 +1,13 @@
-"""LoopGuard FastAPI application entrypoint."""
+"""LoopGuard FastAPI application entrypoint.
+
+Serves three things from a single ASGI app:
+- ``/health`` — keep-warm + Render health check
+- ``/api/contracts/*`` — REST routes used by our Streamlit dashboard, scripts, and tests
+- ``/mcp`` — MCP server (Streamable HTTP) called by Prompt Opinion's Marketplace runtime
+
+The MCP endpoint is gated by the ``McpAuthMiddleware`` (API-key header check + SHARP FHIR
+header parsing). REST routes stay open for our internal callers.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +23,8 @@ from fastapi.responses import JSONResponse
 from backend import __version__
 from backend.config import settings
 from backend.contracts.llm_client import ExtractorError
+from backend.mcp.auth import McpAuthMiddleware
+from backend.mcp.server import loopguard_mcp_server
 from backend.routes import audit_receipt, contracts, escalate, status
 
 logger = logging.getLogger("loopguard")
@@ -22,14 +33,22 @@ logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.I
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Lifecycle hook — Phase 3+ wires LLM clients here; Phase 1 just logs startup."""
+    """Run the MCP session manager for the duration of the FastAPI app lifecycle.
+
+    FastMCP's ``streamable_http_app()`` registers its own lifespan, but mounted sub-apps don't
+    inherit the parent's startup hooks — Starlette's documented behavior. We hoist the session
+    manager into the parent lifespan so sessions stay alive while we serve REST + MCP from the
+    same process.
+    """
     logger.info(
-        "LoopGuard starting up (env=%s, llm_model=%s, version=%s)",
+        "LoopGuard starting up (env=%s, llm_model=%s, version=%s, mcp_auth=%s)",
         settings.loopguard_env,
         settings.llm_model,
         __version__,
+        "configured" if settings.loopguard_api_key else "DISABLED (set LOOPGUARD_API_KEY)",
     )
-    yield
+    async with loopguard_mcp_server.session_manager.run():
+        yield
     logger.info("LoopGuard shutting down")
 
 
@@ -53,6 +72,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(McpAuthMiddleware)
 
 
 @app.exception_handler(ExtractorError)
@@ -67,6 +87,7 @@ async def health() -> dict[str, Any]:
         "status": "ok",
         "version": __version__,
         "env": settings.loopguard_env,
+        "mcp_auth": "configured" if settings.loopguard_api_key else "disabled",
     }
 
 
@@ -74,3 +95,6 @@ app.include_router(contracts.router)
 app.include_router(status.router)
 app.include_router(escalate.router)
 app.include_router(audit_receipt.router)
+
+# Mount the MCP server LAST so its catch-all route doesn't shadow the REST endpoints above.
+app.mount("/mcp", loopguard_mcp_server.streamable_http_app())

@@ -1,0 +1,44 @@
+# Render.com Blueprint for the LoopGuard MCP server.
+#
+# After connecting this repo on Render: New + > Blueprint > apply this file. Render reads
+# the build/start commands and provisions the env vars below. The free `Web Service` tier
+# spins down after 15 minutes idle (~30-60s cold start on next request) — for the demo
+# window, ping /health a minute before recording.
+#
+# After first deploy:
+#   1. Open the Render dashboard, copy the auto-generated `LOOPGUARD_API_KEY` value.
+#   2. Paste your `ANTHROPIC_API_KEY` into the dashboard (sync: false ⇒ not committed).
+#   3. Verify  curl https://<service>.onrender.com/health  → 200 with `mcp_auth: configured`.
+#   4. In Prompt Opinion → Marketplace Studio → MCP Servers → Add MCP server, paste:
+#        Friendly Name           : LoopGuard
+#        Endpoint                : https://<service>.onrender.com/mcp
+#        Transport Type          : Streamable HTTP
+#        Authentication Type     : API Key
+#        API Key Header Name     : X-LoopGuard-API-Key
+#        API Key Header Value    : (the LOOPGUARD_API_KEY from step 1)
+
+services:
+  - type: web
+    name: loopguard
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install --upgrade pip && pip install uv && uv sync --extra dev
+    startCommand: uv run uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+      - key: LOOPGUARD_API_KEY
+        generateValue: true
+      - key: LOOPGUARD_API_KEY_HEADER_NAME
+        value: X-LoopGuard-API-Key
+      - key: LOOPGUARD_ENV
+        value: prod
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LLM_MODEL
+        value: claude-opus-4-7
+      - key: ANTHROPIC_API_KEY
+        sync: false

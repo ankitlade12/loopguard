@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     llm_model: str = "claude-opus-4-7"
     log_level: str = "INFO"
     loopguard_env: Literal["dev", "demo", "prod"] = "dev"
+    loopguard_api_key: str | None = None
+    loopguard_api_key_header_name: str = "X-LoopGuard-API-Key"
 
 
 settings = Settings()

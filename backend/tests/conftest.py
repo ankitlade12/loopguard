@@ -33,12 +33,28 @@ def mock_llm() -> MockLLMClient:
 def client(mock_llm: MockLLMClient) -> Iterator[TestClient]:
     """Synchronous FastAPI test client with the LLM dependency overridden to a mock.
 
-    Resets the contract store between tests so smoke tests don't leak state.
+    Enters the TestClient as a context manager so FastAPI's lifespan runs — the MCP
+    Streamable-HTTP session manager initializes its anyio task group during startup, and
+    requests to ``/mcp`` will 500 with "Task group is not initialized" without it.
+
+    The FastMCP session manager is single-shot — calling ``.run()`` twice on the same
+    instance raises. We reset ``_session_manager`` to ``None`` before each test so the next
+    lifespan startup creates a fresh manager. Resets the contract store between tests so
+    smoke tests don't leak state.
     """
     contract_store.clear()
+    # The MCP session manager is single-shot — flip its `_has_started` flag back to False
+    # so each test's lifespan startup can re-enter `run()` without raising. The flag is
+    # private SDK state but exists explicitly as a re-run guard, not for connection-state.
+    from backend.mcp.server import loopguard_mcp_server
+
+    if loopguard_mcp_server._session_manager is not None:
+        loopguard_mcp_server._session_manager._has_started = False
+        loopguard_mcp_server._session_manager._task_group = None
     app.dependency_overrides[get_llm_client] = lambda: mock_llm
     try:
-        yield TestClient(app)
+        with TestClient(app) as test_client:
+            yield test_client
     finally:
         app.dependency_overrides.pop(get_llm_client, None)
 
