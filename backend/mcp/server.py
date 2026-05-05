@@ -144,7 +144,8 @@ def build_loopguard_mcp_server() -> FastMCP:
     # Open transport security for production deployments — Prompt Opinion's edge servers will
     # not be on localhost, so the SDK's default DNS-rebinding allow-list rejects them. We rely
     # on the API-key middleware as the primary gate and CORS on the parent FastAPI app.
-    server.settings.transport_security.enable_dns_rebinding_protection = False
+    if server.settings.transport_security is not None:
+        server.settings.transport_security.enable_dns_rebinding_protection = False
 
     inject_sharp_capability(server)
 
