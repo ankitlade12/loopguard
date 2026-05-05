@@ -18,21 +18,52 @@ Healthcare agents shouldn't just make recommendations. They should make sure som
 
 (96 characters — fits.)
 
+## 30-second elevator pitch (use in voice-over / Q&A / Discord)
+
+```
+Healthcare's #1 source of preventable harm is the moment after a doctor says "follow up
+on this in two weeks" — when nobody actually does. AI agents are about to make this 10x
+worse by generating recommendations at volume. LoopGuard is the workflow-safety layer
+that turns every AI-generated recommendation into a trackable, FHIR-grounded contract —
+so when the loop closes, you have proof, and when it doesn't, somebody owns escalating
+it. We built it as an MCP server so every other healthcare AI agent on Prompt Opinion
+can plug in and become accountable through one integration.
+```
+
 ## Inspiration
 
 ```
-Most healthcare AI hackathon projects build agents that generate something — clinical
-summaries, prior-authorization drafts, triage advice. We kept finding the same gap: an
-agent recommends a follow-up, then nothing verifies the next step actually happened.
-Radiology recommends a CT, the chart says "pulmonology referral within 14 days," and
-twenty-one days later no one has scheduled the appointment. In hospital lingo this is an
-"open loop," and it's the leading operational cause of preventable harm: missed cancer
-diagnoses, post-discharge readmissions, untreated lab findings.
+Healthcare's #1 source of preventable harm is the moment after a doctor says "follow up
+on this in two weeks" — when nobody actually does. The data is brutal:
 
-The Agents Assemble hackathon is about building MCP servers and A2A agents that
-collaborate. We realized the *interesting* role isn't another agent that generates a
-recommendation — it's a workflow-safety layer that sits in the middle and makes every
-recommendation accountable. That's LoopGuard.
+- 7-8% of abnormal cancer-screening results have inadequate follow-up; up to 36% for
+  some test types (Singh et al, JAMA Internal Medicine).
+- "Failure to follow up on diagnostic findings" is the #1 most common allegation in
+  primary-care malpractice claims (CRICO/Strategies, Harvard medical-malpractice insurer).
+- The Joint Commission identifies "communication breakdowns" and "failure to follow up
+  on diagnostic results" as leading causes of preventable patient harm.
+- 25-30% of patients discharged from EDs with abnormal findings have no documented
+  follow-up plan booked before they leave.
+
+When a doctor says "needs cardiology follow-up in 7 days," that follow-up actually
+happens about 75% of the time. The other 25% — the open loops — are where patients
+sometimes die. This isn't a theoretical risk; it's the leading category of preventable
+harm in U.S. healthcare today.
+
+The Agents Assemble hackathon's premise made the problem urgent. AI agents are about to
+generate clinical recommendations at 10x the volume — radiology AI summarizes scans,
+prior-auth AI drafts requests, discharge AI writes care plans, triage AI screens patients.
+Each of those agents creates an obligation for someone downstream to act. The volume of
+obligations is about to explode while the human capacity to track them stays constant.
+
+Without something like LoopGuard, the AI-agent era makes the open-loop problem
+dramatically worse: more agents, more recommendations, more "I assumed someone else
+handled it," more silent failures.
+
+Most teams in this hackathon will build agents that generate something. We realized the
+interesting role isn't another agent that generates a recommendation — it's a
+workflow-safety layer that sits in the middle and makes every recommendation
+accountable. That's LoopGuard.
 ```
 
 ## What it does
@@ -70,6 +101,26 @@ later, the FHIR bundle has no Appointment, no Communication. LoopGuard flags it 
 open_risk with risk_level=high, escalates to the Care Coordinator Agent. Once the
 Scheduler and Patient Communication agents act, LoopGuard re-checks against the closed
 bundle, sees the Appointment + Communication appear, and closes the loop. Red to green.
+
+Real-world deployment scenarios LoopGuard plugs into directly:
+
+- Radiology AI: every abnormal finding auto-registers a contract; care coordinators
+  work the daily list of unresolved imaging follow-ups.
+- Hospital discharge AI: every post-discharge follow-up tracked; CMS readmission
+  penalties drop.
+- Critical lab values: hyperkalemia/troponin/abnormal coag results that come back after
+  the ordering clinician's shift ends are the classic miss; LoopGuard contracts force an
+  explicit "this was reviewed" closure event.
+- Cancer screening pipelines: abnormal mammogram or low-dose CT screen → contract
+  demanding biopsy referral; population-level closure metric for screening programs.
+- Postpartum hypertension: high-mortality scenario where mothers go home with elevated
+  BP; contract demands 72-hour follow-up.
+- Specialist referral tracking: PCP refers to endocrinology — contract escalates if not
+  scheduled within the referral window.
+
+LoopGuard is the layer between recommendation and closure. It's not an EHR, not a
+chatbot, not another note-generation tool — it's the audit trail that proves the next
+step happened, or makes visible that it didn't.
 ```
 
 ## How we built it
@@ -143,10 +194,20 @@ and a hook that prevents accidental commits of the canonical product spec.
   SHARP X-FHIR-* headers are parsed and acknowledged as proof of compliance but the
   tools read from synthetic bundles, period.
 
-- Marketplace-friendly: any healthcare agent that creates a downstream obligation can
-  call LoopGuard's MCP tools. Prior-authorization agents, discharge agents, lab review
-  agents — they all become accountable when they register their recommendation with
-  LoopGuard. Composability is the marketplace primitive.
+- LoopGuard is a marketplace primitive, not a vertical product. Any healthcare AI agent
+  that creates a downstream obligation calls LoopGuard's MCP tools to make that
+  obligation accountable — prior-authorization agents, discharge agents, lab review
+  agents, referral agents, postpartum monitoring agents. One MCP server, dozens of
+  agents using it. That's the difference between LoopGuard and a typical vertical
+  hackathon submission. We built the integration layer that any other healthcare AI
+  agent on Prompt Opinion can plug into to inherit workflow safety, instead of building
+  yet another assistant that generates output without verifying it.
+
+- Built as a horizontal capability rather than a vertical assistant. The five tools
+  LoopGuard exposes (create contract, check status, find missing events, escalate,
+  generate audit receipt) cover every variation of the "I made a recommendation, did
+  someone act on it?" pattern. Whether the recommendation came from radiology, lab,
+  discharge planning, or a triage chatbot, LoopGuard's tools work identically.
 ```
 
 ## What we learned
@@ -176,27 +237,53 @@ and a hook that prevents accidental commits of the canonical product spec.
 ## What's next for LoopGuard
 
 ```
-- Phase 6: A2A agent simulation — a small set of collaborator agents (Radiology
-  Follow-Up, Scheduler, Care Coordinator, Patient Communication) that exercise the full
+We're upfront about what's needed for production deployment. The hackathon submission
+proves the workflow-safety primitive works correctly end-to-end. Going from there to a
+hospital deployment is real engineering work on top:
+
+- Real FHIR integration. We use synthetic FHIR bundles for the demo (per the no-PHI
+  rule). Production needs read access to a hospital's FHIR endpoint — Epic, Cerner,
+  Meditech. The SHARP X-FHIR-* headers we already parse give us the access token and
+  patient context per request; remaining work is swapping the bundle reader for an
+  httpx-based FHIR client that uses those headers and falls back to bundles when none
+  are present.
+
+- HIPAA + compliance infrastructure. Vendor BAA, encryption-at-rest, access controls,
+  audit-log retention, role-based access. Standard healthcare-SaaS compliance work that
+  doesn't change the LoopGuard primitive but is the price of any production deployment.
+
+- Durable storage. The current contract store is in-memory for the hackathon demo. A
+  production deployment needs Postgres + audit-log retention with HIPAA-grade backups.
+  The Pydantic models are already serialization-ready, so this is a substitution, not a
+  rewrite.
+
+- Real escalation routing. Today LoopGuard's "Care Coordinator Agent" escalation is a
+  string. Production needs to reach a person via Epic InBasket / Slack / Microsoft Teams
+  / pager / SMS — pick whichever channel the deploying organization uses for clinical
+  alerts. The escalation tool's interface stays the same; only the routing target
+  changes.
+
+- More obligation patterns covered out of the box. The current extractor handles the
+  five obligation types we declared (specialist follow-up, lab review, patient
+  communication, appointment booking, task assignment). Adding new patterns — chronic
+  disease management, medication reconciliation, post-procedural monitoring — is mostly
+  a prompt-engineering and golden-test exercise. We've already tested 8 different
+  scenarios across imaging, labs, discharge, referrals, postpartum, and oncology
+  workups (see docs/test-prompts.md).
+
+- A2A agent simulation. A small set of collaborator agents (Radiology Follow-Up,
+  Scheduler, Care Coordinator, Patient Communication) that exercise the full
   multi-agent handoff inside our codebase, not just inside Prompt Opinion. Useful for
-  benchmarking and regression tests.
+  benchmarking and regression tests; a stretch goal we punted on for the deadline.
 
-- Phase 7 (optional polish): a live Streamlit dashboard wired to the FastAPI backend,
-  showing patient timeline, contract details, loop status, and escalation in four
-  panels. This is supplementary evidence; the demo video is the primary submission
-  surface.
+- A live LoopGuard dashboard. A Streamlit/Next.js dashboard wired to the FastAPI
+  backend, showing patient timeline, contract details, loop status, and escalation in
+  four panels. The placeholder is in the codebase already — wiring it live is the
+  Phase 7 follow-up.
 
-- Real FHIR via the SHARP X-FHIR-* headers. The server already parses the headers; the
-  remaining work is swapping the bundle reader for an httpx-based FHIR client that uses
-  the per-request access token and falls back to bundles when no headers are present.
-
-- More obligation types beyond the lung-nodule scenario: critical lab review, discharge
-  follow-up, postpartum monitoring, specialist referral. The extractor already handles
-  these — they just need additional synthetic bundles for end-to-end demos.
-
-- Marketplace publication of an A2A "LoopGuard Agent" alongside the MCP server. Same
-  business logic, different protocol surface, twice the discoverability inside Prompt
-  Opinion.
+- Marketplace publication of a parallel A2A "LoopGuard Agent" alongside the MCP server.
+  Same business logic, different protocol surface, twice the discoverability inside
+  Prompt Opinion's marketplace ecosystem.
 ```
 
 ## Built with
