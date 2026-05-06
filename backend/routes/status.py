@@ -20,7 +20,15 @@ from backend.fhir.client import bundle_reader
 
 router = APIRouter(prefix="/api/contracts", tags=["status"])
 
-BundleName = Literal["open", "closed", "partial"]
+BundleName = Literal[
+    "open",
+    "closed",
+    "partial",
+    "critical_lab_open",
+    "critical_lab_closed",
+    "postpartum_open",
+    "postpartum_closed",
+]
 
 
 @router.get("/{contract_id}/status", response_model=ClosureCheckResult)

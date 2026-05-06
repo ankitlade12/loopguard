@@ -1,0 +1,167 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "loopguard-postpartum-open",
+  "entry": [
+    {
+      "fullUrl": "Patient/synthetic-patient-987",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "synthetic-patient-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "name": [
+          {
+            "use": "official",
+            "given": ["Maria"],
+            "family": "Garcia"
+          }
+        ],
+        "gender": "female",
+        "birthDate": "1996-04-11"
+      }
+    },
+    {
+      "fullUrl": "Encounter/postpartum-discharge-987",
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "postpartum-discharge-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "finished",
+        "class": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "code": "IMP",
+          "display": "inpatient"
+        },
+        "subject": {
+          "reference": "Patient/synthetic-patient-987"
+        },
+        "reasonCode": [
+          {
+            "text": "Postpartum admission with elevated blood pressure at discharge"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "Observation/bp-postpartum-987",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "bp-postpartum-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "text": "Blood pressure panel"
+        },
+        "subject": {
+          "reference": "Patient/synthetic-patient-987"
+        },
+        "component": [
+          {
+            "code": {
+              "text": "Systolic blood pressure",
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "8480-6"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 152,
+              "unit": "mm[Hg]"
+            }
+          },
+          {
+            "code": {
+              "text": "Diastolic blood pressure",
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "8462-4"
+                }
+              ]
+            },
+            "valueQuantity": {
+              "value": 96,
+              "unit": "mm[Hg]"
+            }
+          }
+        ],
+        "interpretation": [
+          {
+            "text": "High",
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                "code": "H"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/postpartum-followup-987",
+      "resource": {
+        "resourceType": "ServiceRequest",
+        "id": "postpartum-followup-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "active",
+        "intent": "order",
+        "code": {
+          "text": "Outpatient blood pressure check within 72 hours postpartum"
+        },
+        "subject": {
+          "reference": "Patient/synthetic-patient-987"
+        },
+        "reasonReference": [
+          {
+            "reference": "Observation/bp-postpartum-987"
+          }
+        ]
+      }
+    }
+  ]
+}

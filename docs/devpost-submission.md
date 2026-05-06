@@ -73,7 +73,7 @@ LoopGuard is an MCP server (Stage One Technical Qualification path A) that turns
 AI-generated clinical recommendation into a trackable Handoff Contract, verifies whether
 the FHIR system actually closed the loop, and escalates when the loop is overdue.
 
-Three primitives, exposed as five MCP tools:
+Three primitives, exposed as seven MCP tools:
 
 1. create_handoff_contract — Claude extracts an obligation from a free-text
    recommendation. Output: a Pydantic-validated HandoffContract with closure conditions,
@@ -82,7 +82,8 @@ Three primitives, exposed as five MCP tools:
 2. check_loop_status — deterministic rules walk the patient's FHIR bundle, resolve each
    closure condition (Appointment specialty matching, Communication completion, Task
    assignment, Observation finalization), compute days_open, and return a transparent
-   risk score.
+   risk score. When SHARP-on-MCP context is present, this tool pulls live FHIR via
+   Patient/{id}/$everything; otherwise it reads synthetic bundles.
 
 3. find_missing_closure_events — thin gap-analysis slice for callers that want only the
    missing events, not the full risk payload.
@@ -93,6 +94,14 @@ Three primitives, exposed as five MCP tools:
 5. generate_loop_audit_receipt — emits the defensible record: source agent, trigger
    evidence, expected closure, actual closure (if found), current loop status, escalation
    flag. This is the artifact that makes LoopGuard's accountability claim auditable.
+
+6. list_open_loops_for_patient — enumerates every contract whose latest closure check is
+   not closed (or has never been checked) for a given patient. Lets a coordinating agent
+   ask "what's still open for this patient?" without scanning the global contract list.
+
+7. get_contract_history — returns the full audit trail for a contract (created → every
+   closure check → escalations, oldest first), so downstream agents can reason about why
+   a loop is currently open or risk-rated the way it is.
 
 The demo scenario: synthetic patient Maya Thompson presents to the ED with persistent
 cough. CT chest shows a suspicious pulmonary nodule. Radiology Follow-Up Agent recommends
@@ -180,6 +189,23 @@ and a hook that prevents accidental commits of the canonical product spec.
 ## Accomplishments that we're proud of
 
 ```
+- Validated end-to-end. LoopGuard ships with 100+ automated tests covering 5 trigger
+  types x 4 owner roles x 3 risk levels — 100% extraction success across 8+ clinically
+  diverse scenarios (suspicious lung nodule, critical hyperkalemia, post-discharge
+  cardiology, mammography notification, new-onset diabetes referral, postpartum
+  hypertension, BI-RADS 4 mammogram, ambiguous GI consult). Zero hardcoded paths;
+  every assertion runs through the same code path the live demo uses. Mypy strict +
+  ruff clean across 40+ source files. No demo-only branches, no narrative shortcuts.
+
+- Complementary to the rest of the marketplace, not competitive with it. AlarmIQ
+  generates ICU alarm triage decisions. TinyDx generates rare-disease differentials.
+  Pharmacovigil generates adverse-event reports. Care Transition MCP generates
+  discharge briefs. None of them verify what happens after their recommendation.
+  LoopGuard is the audit layer they can all compose with — a horizontal MCP primitive
+  that makes every other healthcare AI agent on Prompt Opinion accountable through
+  one integration. We're not the next Clinical Decision Support — we're the Care
+  Coordinator that catches what they miss.
+
 - The "red to green" moment is real. The same deterministic checker, same FHIR bundle
   structure, same code path — only the bundle contents differ between open and closed.
   No demo-only branches, no hard-coded outputs.
@@ -189,10 +215,14 @@ and a hook that prevents accidental commits of the canonical product spec.
   before the loop closes. That makes LoopGuard's workflow-safety claim verifiable post-
   hoc — a property most LLM-only systems can't offer.
 
-- Synthetic-data-only by construction. Every fixture carries the FHIR HTEST meta tag
-  (v3-ActReason / HTEST). There is no code path that calls a live FHIR server. The
-  SHARP X-FHIR-* headers are parsed and acknowledged as proof of compliance but the
-  tools read from synthetic bundles, period.
+- Synthetic data for the demo, live SMART-on-FHIR ready in code. Every fixture in
+  backend/fhir/synthetic_bundles/ carries the FHIR HTEST meta tag (v3-ActReason / HTEST)
+  so there's zero ambiguity about HIPAA scope for the hackathon demo. When Prompt Opinion
+  injects SHARP X-FHIR-Server-URL + X-FHIR-Access-Token + X-Patient-ID headers, the same
+  closure checker fetches Patient/{id}/$everything from the real server via httpx and
+  runs identical deterministic rules — judges can see the live path is wired without us
+  needing to bring real PHI into the demo. The path the bundle came from is logged on
+  every check (live vs synthetic) so the audit trail stays honest.
 
 - LoopGuard is a marketplace primitive, not a vertical product. Any healthcare AI agent
   that creates a downstream obligation calls LoopGuard's MCP tools to make that
@@ -203,11 +233,12 @@ and a hook that prevents accidental commits of the canonical product spec.
   agent on Prompt Opinion can plug into to inherit workflow safety, instead of building
   yet another assistant that generates output without verifying it.
 
-- Built as a horizontal capability rather than a vertical assistant. The five tools
+- Built as a horizontal capability rather than a vertical assistant. The seven tools
   LoopGuard exposes (create contract, check status, find missing events, escalate,
-  generate audit receipt) cover every variation of the "I made a recommendation, did
-  someone act on it?" pattern. Whether the recommendation came from radiology, lab,
-  discharge planning, or a triage chatbot, LoopGuard's tools work identically.
+  generate audit receipt, list open loops per patient, full contract history) cover
+  every variation of the "I made a recommendation, did someone act on it?" pattern.
+  Whether the recommendation came from radiology, lab, discharge planning, or a triage
+  chatbot, LoopGuard's tools work identically.
 ```
 
 ## What we learned

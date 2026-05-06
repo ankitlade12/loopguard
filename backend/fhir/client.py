@@ -1,14 +1,23 @@
-"""Minimal FHIR Bundle reader for the LoopGuard demo.
+"""FHIR Bundle reader for the LoopGuard demo + live SMART-on-FHIR resolver.
 
-Phase 1 ships a JSON-file-backed reader. Phase 2+ may swap this for a real FHIR client (the
-public hapi.fhir.org sandbox or a SMART-on-FHIR launch) — the surface stays the same.
+The synthetic reader (``FHIRBundleReader``) loads JSON fixtures from
+``backend/fhir/synthetic_bundles/`` and powers the canonical demo. ``resolve_bundle`` is a
+unified entry point that prefers a live FHIR server when SHARP-on-MCP context (server URL
++ access token + patient ID) is present, and otherwise falls back to a synthetic bundle by
+name. This keeps closure-checker code path-agnostic between fixture and live data.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
+
+from backend.fhir.live_client import LiveFHIRClient, live_fhir_client
+from backend.mcp.fhir_headers import FhirContext
+
+logger = logging.getLogger("loopguard.fhir.client")
 
 _BUNDLES_DIR = Path(__file__).parent / "synthetic_bundles"
 
@@ -64,15 +73,59 @@ class FHIRBundleReader:
         if name.endswith(".json"):
             return name
         shortcuts = {
+            # Lung-nodule scenario (synthetic-patient-123 / Maya Thompson) — canonical demo
             "open": "open_loop_bundle.json",
             "closed": "closed_loop_bundle.json",
             "partial": "partially_closed_bundle.json",
             "open_loop_bundle": "open_loop_bundle.json",
             "closed_loop_bundle": "closed_loop_bundle.json",
             "partially_closed_bundle": "partially_closed_bundle.json",
+            # Critical-lab scenario (synthetic-patient-456 / Robert Chen) — Task-based closure
+            "critical_lab_open": "critical_lab_open_bundle.json",
+            "critical_lab_closed": "critical_lab_closed_bundle.json",
+            # Postpartum-HTN scenario (synthetic-patient-987 / Maria Garcia) — Communication-based closure
+            "postpartum_open": "postpartum_open_bundle.json",
+            "postpartum_closed": "postpartum_closed_bundle.json",
         }
         return shortcuts.get(name, f"{name}.json")
 
 
 bundle_reader = FHIRBundleReader()
 """Module-level singleton used by routes and the demo dashboard."""
+
+
+async def resolve_bundle(
+    name: str,
+    *,
+    fhir_ctx: FhirContext | None = None,
+    reader: FHIRBundleReader | None = None,
+    live_client: LiveFHIRClient | None = None,
+) -> dict[str, Any]:
+    """Return a FHIR Bundle from a live server when SHARP-on-MCP context is present, else synthetic.
+
+    Live-mode requirements: ``fhir_ctx.server_url``, ``fhir_ctx.access_token``, AND
+    ``fhir_ctx.patient_id`` must all be set. If any are missing, falls back to the named
+    synthetic bundle so the demo path is preserved. Live errors propagate as
+    ``LiveFhirError`` so the MCP tool handler surfaces a typed failure rather than a
+    silent synthetic fallback that would mislead the auditor.
+    """
+    used_reader = reader or bundle_reader
+    if (
+        fhir_ctx is not None
+        and fhir_ctx.server_url
+        and fhir_ctx.access_token
+        and fhir_ctx.patient_id
+    ):
+        used_live = live_client or live_fhir_client
+        logger.info(
+            "resolve_bundle live path — patient=%s (synthetic name '%s' ignored)",
+            fhir_ctx.patient_id,
+            name,
+        )
+        return await used_live.fetch_patient_everything(
+            server_url=fhir_ctx.server_url,
+            access_token=fhir_ctx.access_token,
+            patient_id=fhir_ctx.patient_id,
+        )
+    logger.info("resolve_bundle synthetic path — name=%s", name)
+    return used_reader.load_bundle(name)

@@ -252,3 +252,113 @@ class TestTaskOnlyClosure:
         assert result.loop_status == "closed"
         task_refs = [e for e in result.closure_evidence if e.startswith("Task/")]
         assert task_refs == ["Task/follow-up-task-001"]
+
+
+@pytest.mark.unit
+class TestCriticalLabBundle:
+    """Robert Chen / synthetic-patient-456 — critical hyperkalemia, Task-based closure."""
+
+    def test_critical_lab_open_bundle_is_open_risk_when_overdue(
+        self, reader: FHIRBundleReader
+    ) -> None:
+        contract = _build_contract(
+            trigger_type="critical_lab_value",
+            obligation_type="lab_review",
+            expected_specialty=None,
+            due_in_days=1,
+            closure_conditions=[
+                ClosureCondition(
+                    resource="Task",
+                    criteria="Critical lab review task assigned",
+                ),
+                ClosureCondition(
+                    resource="Communication",
+                    criteria="Patient notified about critical result",
+                ),
+            ],
+        )
+        bundle = reader.load_bundle("critical_lab_open")
+        result = check_loop_status(contract, bundle, now=_NOW_REFERENCE + timedelta(days=2))
+        assert result.loop_status == "open_risk"
+        assert result.risk_level == "high"
+        assert any("Task" in m for m in result.missing_events)
+        assert any("Communication" in m for m in result.missing_events)
+
+    def test_critical_lab_closed_bundle_returns_closed(self, reader: FHIRBundleReader) -> None:
+        contract = _build_contract(
+            trigger_type="critical_lab_value",
+            obligation_type="lab_review",
+            expected_specialty=None,
+            due_in_days=1,
+            closure_conditions=[
+                ClosureCondition(
+                    resource="Task",
+                    criteria="Critical lab review task assigned",
+                ),
+                ClosureCondition(
+                    resource="Communication",
+                    criteria="Patient notified about critical result",
+                ),
+            ],
+        )
+        bundle = reader.load_bundle("critical_lab_closed")
+        result = check_loop_status(contract, bundle, now=_NOW_REFERENCE + timedelta(hours=12))
+        assert result.loop_status == "closed"
+        assert result.risk_level == "low"
+        assert any("Task/" in e for e in result.closure_evidence)
+        assert any("Communication/" in e for e in result.closure_evidence)
+
+
+@pytest.mark.unit
+class TestPostpartumBundle:
+    """Maria Garcia / synthetic-patient-987 — postpartum HTN, Communication+Appointment closure."""
+
+    def test_postpartum_open_bundle_is_open_risk_when_overdue(
+        self, reader: FHIRBundleReader
+    ) -> None:
+        contract = _build_contract(
+            trigger_type="postpartum_follow_up",
+            obligation_type="appointment_booking",
+            expected_specialty="obstetrics",
+            due_in_days=3,
+            closure_conditions=[
+                ClosureCondition(
+                    resource="Appointment",
+                    criteria="Appointment specialty equals obstetrics and status is booked",
+                ),
+                ClosureCondition(
+                    resource="Communication",
+                    criteria="Patient contacted about BP follow-up",
+                ),
+            ],
+        )
+        bundle = reader.load_bundle("postpartum_open")
+        result = check_loop_status(contract, bundle, now=_NOW_REFERENCE + timedelta(days=5))
+        assert result.loop_status == "open_risk"
+        assert result.risk_level == "high"
+        assert any("Appointment" in m for m in result.missing_events)
+        assert any("Communication" in m for m in result.missing_events)
+
+    def test_postpartum_closed_bundle_returns_closed(self, reader: FHIRBundleReader) -> None:
+        contract = _build_contract(
+            trigger_type="postpartum_follow_up",
+            obligation_type="appointment_booking",
+            expected_specialty="obstetrics",
+            due_in_days=3,
+            closure_conditions=[
+                ClosureCondition(
+                    resource="Appointment",
+                    criteria="Appointment specialty equals obstetrics and status is booked",
+                ),
+                ClosureCondition(
+                    resource="Communication",
+                    criteria="Patient contacted about BP follow-up",
+                ),
+            ],
+        )
+        bundle = reader.load_bundle("postpartum_closed")
+        result = check_loop_status(contract, bundle, now=_NOW_REFERENCE + timedelta(days=1))
+        assert result.loop_status == "closed"
+        assert result.risk_level == "low"
+        appointment_refs = [e for e in result.closure_evidence if e.startswith("Appointment/")]
+        assert appointment_refs == ["Appointment/postpartum-bp-check-987"]

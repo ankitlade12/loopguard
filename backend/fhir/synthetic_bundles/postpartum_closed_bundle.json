@@ -1,0 +1,114 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "id": "loopguard-postpartum-closed",
+  "entry": [
+    {
+      "fullUrl": "Patient/synthetic-patient-987",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "synthetic-patient-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "name": [
+          {
+            "use": "official",
+            "given": ["Maria"],
+            "family": "Garcia"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "Observation/bp-postpartum-987",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "bp-postpartum-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "final",
+        "code": {
+          "text": "Blood pressure panel"
+        },
+        "subject": {
+          "reference": "Patient/synthetic-patient-987"
+        }
+      }
+    },
+    {
+      "fullUrl": "Appointment/postpartum-bp-check-987",
+      "resource": {
+        "resourceType": "Appointment",
+        "id": "postpartum-bp-check-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "booked",
+        "specialty": [
+          {
+            "text": "obstetrics"
+          }
+        ],
+        "description": "Postpartum hypertension follow-up — outpatient blood pressure recheck",
+        "participant": [
+          {
+            "actor": {
+              "reference": "Patient/synthetic-patient-987"
+            },
+            "status": "accepted"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "Communication/postpartum-bp-callback-987",
+      "resource": {
+        "resourceType": "Communication",
+        "id": "postpartum-bp-callback-987",
+        "meta": {
+          "tag": [
+            {
+              "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+              "code": "HTEST",
+              "display": "test health data"
+            }
+          ]
+        },
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/synthetic-patient-987"
+        },
+        "recipient": [
+          {
+            "reference": "Patient/synthetic-patient-987"
+          }
+        ],
+        "payload": [
+          {
+            "contentString": "Postpartum BP follow-up appointment confirmed. Monitor BP at home twice daily until visit."
+          }
+        ]
+      }
+    }
+  ]
+}

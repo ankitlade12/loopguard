@@ -285,9 +285,124 @@ class TestUnknownContract:
             )
 
 
+@pytest.mark.integration
+class TestListOpenLoopsForPatientTool:
+    async def test_returns_only_open_contracts_for_target_patient(self) -> None:
+        # Patient 123 — one open, one closed
+        open_contract = await _call(
+            "create_handoff_contract",
+            {
+                "recommendation": _LUNG_NODULE_RECOMMENDATION,
+                "patient_id": "synthetic-patient-123",
+                "source_agent": "Radiology Follow-Up Agent",
+            },
+        )
+        closed_contract = await _call(
+            "create_handoff_contract",
+            {
+                "recommendation": _LUNG_NODULE_RECOMMENDATION,
+                "patient_id": "synthetic-patient-123",
+                "source_agent": "Radiology Follow-Up Agent",
+            },
+        )
+        # Different patient — should not appear in patient-123 query
+        await _call(
+            "create_handoff_contract",
+            {
+                "recommendation": _DISCHARGE_RECOMMENDATION,
+                "patient_id": "synthetic-patient-456",
+                "source_agent": "Discharge Agent",
+            },
+        )
+
+        # Mark the second contract as closed
+        await _call(
+            "check_loop_status",
+            {"contract_id": closed_contract["contract_id"], "bundle": "closed"},
+        )
+
+        raw = await loopguard_mcp_server.call_tool(
+            "list_open_loops_for_patient",
+            {"payload": {"patient_id": "synthetic-patient-123"}},
+        )
+        _, structured = cast("tuple[Any, dict[str, Any]]", raw)
+        # FastMCP wraps list returns in a {"result": [...]} envelope
+        result_list = cast("list[dict[str, Any]]", structured["result"])
+
+        ids = {c["contract_id"] for c in result_list}
+        assert open_contract["contract_id"] in ids
+        assert closed_contract["contract_id"] not in ids
+        # No leakage from other patient
+        assert all(c["patient_id"] == "synthetic-patient-123" for c in result_list)
+
+    async def test_unknown_patient_returns_empty_list(self) -> None:
+        raw = await loopguard_mcp_server.call_tool(
+            "list_open_loops_for_patient",
+            {"payload": {"patient_id": "no-such-patient"}},
+        )
+        _, structured = cast("tuple[Any, dict[str, Any]]", raw)
+        result_list = cast("list[dict[str, Any]]", structured["result"])
+        assert result_list == []
+
+
+@pytest.mark.integration
+class TestGetContractHistoryTool:
+    async def test_history_records_create_check_and_escalate(self) -> None:
+        contract = await _call(
+            "create_handoff_contract",
+            {
+                "recommendation": _LUNG_NODULE_RECOMMENDATION,
+                "patient_id": "synthetic-patient-123",
+                "source_agent": "Radiology Follow-Up Agent",
+            },
+        )
+        contract_id = contract["contract_id"]
+
+        await _call(
+            "check_loop_status",
+            {
+                "contract_id": contract_id,
+                "bundle": "open",
+                "as_of_days_after_creation": 21,
+            },
+        )
+        await _call(
+            "escalate_open_loop",
+            {
+                "contract_id": contract_id,
+                "risk_level": "high",
+                "route_to": "Care Coordinator Agent",
+            },
+        )
+        await _call(
+            "check_loop_status",
+            {"contract_id": contract_id, "bundle": "closed"},
+        )
+
+        history = await _call("get_contract_history", {"contract_id": contract_id})
+        assert history["contract_id"] == contract_id
+        events = history["events"]
+        assert [e["event_type"] for e in events] == [
+            "created",
+            "status_checked",
+            "escalated",
+            "status_checked",
+        ]
+        # Loop status should be tracked on each status_checked event
+        status_events = [e for e in events if e["event_type"] == "status_checked"]
+        assert status_events[0]["loop_status"] == "open_risk"
+        assert status_events[1]["loop_status"] == "closed"
+
+    async def test_unknown_contract_raises(self) -> None:
+        from mcp.server.fastmcp.exceptions import ToolError
+
+        with pytest.raises(ToolError):
+            await _call("get_contract_history", {"contract_id": "does-not-exist"})
+
+
 @pytest.mark.unit
-class TestServerHasFiveLoopGuardTools:
-    async def test_tools_list_contains_all_five(self) -> None:
+class TestServerHasAllLoopGuardTools:
+    async def test_tools_list_contains_all_seven(self) -> None:
         tools = await loopguard_mcp_server.list_tools()
         names = {t.name for t in tools}
         assert names == {
@@ -296,4 +411,6 @@ class TestServerHasFiveLoopGuardTools:
             "find_missing_closure_events",
             "escalate_open_loop",
             "generate_loop_audit_receipt",
+            "list_open_loops_for_patient",
+            "get_contract_history",
         }

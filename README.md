@@ -12,15 +12,17 @@ LoopGuard converts agent recommendations into FHIR-grounded **Handoff Contracts*
 
 A synthetic patient receives a chest CT. The radiology report says: _"Suspicious pulmonary nodule. Pulmonology follow-up recommended within 14 days."_ A Radiology Follow-Up Agent creates a recommendation. LoopGuard converts it into a Handoff Contract with a 14-day due date. Twenty-one days later, LoopGuard checks the patient record — no `Appointment`, no `Task`, no `Communication` exists. LoopGuard escalates to the Care Coordinator Agent. After the Scheduler Agent books the appointment and the Patient Communication Agent drafts outreach, LoopGuard re-checks and the loop closes. The dashboard's red "Open Risk" card flips to green "Loop Closed".
 
-## The five MCP tools
+## The seven MCP tools
 
-LoopGuard ships as an MCP server (`loopguard-mcp`) with five tools:
+LoopGuard ships as an MCP server (`loopguard-mcp`) with seven tools:
 
 1. **`create_handoff_contract`** — converts another agent's free-text recommendation into a structured, trackable obligation.
 2. **`check_loop_status`** — reports whether the expected downstream FHIR event has occurred, with `loop_status` ∈ {`closed`, `open_pending`, `open_risk`}.
 3. **`find_missing_closure_events`** — returns the exact FHIR resources still needed to close the loop.
 4. **`escalate_open_loop`** — routes the unresolved obligation to the right downstream agent or human role with a drafted message.
 5. **`generate_loop_audit_receipt`** — emits a defensible record of what was recommended, what was checked, what was missing, and what was escalated.
+6. **`list_open_loops_for_patient`** — enumerates every contract whose latest closure check is not `closed` for a given patient. Lets a coordinating agent ask "what's still open for this patient?" without scanning the full contract list.
+7. **`get_contract_history`** — returns the full audit trail for a contract (created → every closure check → escalations, oldest first). Powers chain-of-custody views.
 
 See `LoopGuard_Project_Idea.md` for the full tool I/O specifications.
 
@@ -79,7 +81,7 @@ Phased per `.claude/claude.md` "Implementation Phases":
 
 ## Hackathon
 
-Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). The project will be published to the Prompt Opinion Marketplace as either an MCP server (the five LoopGuard tools) or an A2A-enabled agent — see `.claude/claude.md` "Hackathon Submission Requirements" for the deliverables checklist.
+Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). The project will be published to the Prompt Opinion Marketplace as either an MCP server (the seven LoopGuard tools) or an A2A-enabled agent — see `.claude/claude.md` "Hackathon Submission Requirements" for the deliverables checklist.
 
 ## License
 
