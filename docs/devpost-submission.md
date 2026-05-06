@@ -146,18 +146,29 @@ Stack:
   ai.promptopinion/fhir-context capability with patient/*.read marked required; tool
   handlers receive X-FHIR-Server-URL / X-FHIR-Access-Token / X-Patient-ID headers via a
   FastAPI middleware
-- Synthetic FHIR R4 bundles in backend/fhir/synthetic_bundles/ (open, closed, partial)
-  with HTEST tags on every resource — no real PHI anywhere
+- Synthetic FHIR R4 bundles in backend/fhir/synthetic_bundles/ — three patient
+  scenarios end-to-end: lung nodule (open / closed / partial), hyperkalemia
+  (critical_lab_open / critical_lab_closed), and postpartum hypertension
+  (postpartum_open / postpartum_closed) — with HTEST tags on every resource;
+  no real PHI anywhere
+- Live SMART-on-FHIR client (backend/fhir/live_client.py) — when SHARP headers
+  inject X-FHIR-Server-URL + X-FHIR-Access-Token + X-Patient-ID, the closure
+  checker fetches Patient/{id}/$everything via httpx and runs the same
+  deterministic rules; otherwise it transparently falls back to synthetic
+  bundles. The hackathon demo runs on synthetic data; the production-ready
+  path is wired and unit-tested.
 
 The hybrid AI-plus-rules architecture is the differentiator. The LLM does what regex
 can't: categorical mapping from English to FHIR-grounded structure. The closure checker
 does what an LLM shouldn't: deterministic, defensible reads of FHIR resources with a
 transparent risk-scoring table.
 
-94 tests across three tiers: unit (fast, isolated), integration (multi-module flows
+116 tests across three tiers: unit (fast, isolated), integration (multi-module flows
 with mocked LLM), and contract (Pydantic round-trips against recorded transcripts).
-mypy strict, ruff lint + format, pre-commit gates including branch protection on main
-and a hook that prevents accidental commits of the canonical product spec.
+The live FHIR client is verified with httpx.MockTransport so no network calls hit
+during testing. Mypy strict, ruff lint + format, pre-commit gates including branch
+protection on main and a hook that prevents accidental commits of the canonical
+product spec.
 ```
 
 ## Challenges we ran into
@@ -272,12 +283,14 @@ We're upfront about what's needed for production deployment. The hackathon submi
 proves the workflow-safety primitive works correctly end-to-end. Going from there to a
 hospital deployment is real engineering work on top:
 
-- Real FHIR integration. We use synthetic FHIR bundles for the demo (per the no-PHI
-  rule). Production needs read access to a hospital's FHIR endpoint — Epic, Cerner,
-  Meditech. The SHARP X-FHIR-* headers we already parse give us the access token and
-  patient context per request; remaining work is swapping the bundle reader for an
-  httpx-based FHIR client that uses those headers and falls back to bundles when none
-  are present.
+- Real FHIR integration — live path is wired, just unused in the demo. We use
+  synthetic FHIR bundles for the demo per the no-PHI rule. The httpx-based
+  LiveFHIRClient is already in backend/fhir/live_client.py and the resolve_bundle
+  dispatcher transparently routes to it when the SHARP X-FHIR-* headers are
+  present, so any Epic / Cerner / Meditech integration on the deploying side
+  comes online with zero LoopGuard code changes — only environment configuration.
+  Production work remaining is mostly enterprise integration (BAA, FHIR app
+  registration, role mapping), not LoopGuard itself.
 
 - HIPAA + compliance infrastructure. Vendor BAA, encryption-at-rest, access controls,
   audit-log retention, role-based access. Standard healthcare-SaaS compliance work that

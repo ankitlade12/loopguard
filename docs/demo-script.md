@@ -1,134 +1,145 @@
-# LoopGuard Demo Script — 3 Minutes
+# LoopGuard Demo Script — 3 Minutes (Ankit + Sai dialogue)
 
-Hard cap: **180 seconds**. Hackathon rule says <3 minutes; we plan for 2:50 with 10s buffer.
+Hard cap: **180 seconds**. Hackathon rule says <3 minutes; we plan for **2:50 with 10s buffer**.
 
-**Recording surface:** screen recording inside Prompt Opinion's web UI (the General Chat Agent or a fresh agent that can call the LoopGuard MCP tools). The hackathon judges require footage of the project functioning *within Prompt Opinion*, not on a standalone dashboard.
+**Recording surface:** screen recording inside Prompt Opinion's Launchpad — the **LoopGuard Demo Agent** chat (the platform-spawned agent that fronts our published MCP server). The hackathon judges require footage of the project functioning *within Prompt Opinion*, not on a standalone dashboard.
 
-**Tools required during recording:**
-- LoopGuard MCP server registered in Prompt Opinion Marketplace Studio (active)
-- A Prompt Opinion agent with permission to call MCP tools
-- A synthetic patient seeded ahead of time (Maya Thompson — see prep checklist)
-- The pre-warmed Render service (`curl /health` 60–90s before recording to wake it)
+**Format:** two-person presentation. **Ankit drives the demo** (pastes prompts, navigates the UI). **Sai narrates the story** (story arc, AI Factor, audit-receipt point). Both names appear in the credits.
+
+**Prompts shown on-screen are plain English** — the LLM-powered LoopGuard Demo Agent picks the right MCP tool. We never type tool names.
 
 ---
 
 ## Pre-recording checklist (T-5 minutes)
 
-- [ ] `curl https://loopguard-<hash>.onrender.com/health` returns 200 (warm the cold start)
-- [ ] LoopGuard MCP server shows "active" in Marketplace Studio → MCP Servers
-- [ ] Synthetic patient `Maya Thompson` exists in Patient Data with at least one Encounter and a CT chest DiagnosticReport (we'll mock this in the demo script via the agent's prompt — no real FHIR seeding needed for the synthetic-bundle path)
-- [ ] One agent enabled and configured to use LoopGuard tools
-- [ ] Browser zoom set to 100%; window sized so the agent UI is centered; no notifications visible
-- [ ] Audio levels checked
-- [ ] Stopwatch / timer visible
+- [ ] `curl https://loopguard.onrender.com/health` returns 200 (warm the cold start — see `docs/submission-readiness.md` §2)
+- [ ] Run a second `curl /health` — under 500ms confirms the dyno is warm
+- [ ] Render dyno restarted within the last hour so the in-memory contract store is empty (no stale contracts in `list_open_loops_for_patient` results)
+- [ ] LoopGuard MCP server shows "Published" in Marketplace Studio → MCP Servers
+- [ ] LoopGuard Demo Agent in Prompt Opinion is open with **Show Tool Calls = ON**
+- [ ] Browser at 100% zoom, full-screen, no notifications, Do Not Disturb on
+- [ ] Audio levels checked on both mics; one person on push-to-talk if you have it
+- [ ] Stopwatch / timer visible to whoever is narrating
 
 ---
 
-## Storyboard
+## Storyboard — two voices, six beats
 
-### 0:00 – 0:20 — The hook (20 s)
+Word counts target ~110 wpm conversational pace. Total spoken: ~330 words.
 
-**Voice-over (one take):**
+### 0:00 – 0:15 — Hook (15s)
 
-> "Most healthcare AI hackathon teams build agents that *generate* something — summaries, prior-auth drafts, triage advice. The problem we're solving is the gap *after* the recommendation. AI agents can recommend a follow-up, but if no one verifies the patient actually got it, that recommendation just becomes another open loop in the chart. LoopGuard closes that gap."
+**[On screen: title card — "LoopGuard" with the tagline below]**
 
-**On screen:** title card with the LoopGuard tagline:
-> *"Healthcare agents shouldn't just make recommendations. They should make sure someone owns the next step."*
+> **Sai:** Healthcare's number-one source of preventable harm isn't a wrong diagnosis — it's the moment after a doctor says "follow up on this in two weeks" and nobody actually does.
 
----
+> **Ankit:** And AI agents are about to make that ten times worse, generating recommendations at volume with no one tracking whether they actually got acted on. That's the gap LoopGuard closes.
 
-### 0:20 – 0:50 — Patient + recommendation (30 s)
-
-**Voice-over:**
-
-> "Meet Maya Thompson — a synthetic 58-year-old who came into the ED with a persistent cough. Her CT chest shows a suspicious pulmonary nodule. Pulmonology follow-up is recommended within 14 days."
-
-**On screen:**
-1. Click into the synthetic patient `Maya Thompson` in Prompt Opinion's patient list
-2. Briefly show the synthetic record (DiagnosticReport conclusion text in the side panel)
-
-**Cue line in the agent chat:**
-
-> *"Open a LoopGuard handoff contract for Maya Thompson. The radiology team flagged a suspicious pulmonary nodule on her CT chest — pulmonology follow-up is recommended within 14 days."*
+**[Cross-fade to the LoopGuard Demo Agent chat in Prompt Opinion]**
 
 ---
 
-### 0:50 – 1:20 — LoopGuard creates the contract (30 s)
+### 0:15 – 0:45 — Patient + create the contract (30s)
 
-The Prompt Opinion agent calls the **`create_handoff_contract`** MCP tool. The LoopGuard server runs the LLM extractor and returns the structured contract.
+> **Sai:** Meet synthetic-patient-123 — an ED visit where the CT chest comes back showing a suspicious pulmonary nodule. Radiology recommends pulmonology follow-up within 14 days.
 
-**Voice-over:**
+**[Ankit pastes the first prompt — plain English, no tool name:]**
 
-> "Behind the scenes, LoopGuard's MCP tool just called Claude to extract the obligation. It produced a structured Handoff Contract: clinical trigger is abnormal imaging, obligation is specialist follow-up, expected resource is an Appointment with pulmonology, due in 14 days, owned by the care coordinator. None of that was hard-coded — the LLM wrote it from one English sentence."
+```
+Patient synthetic-patient-123 had a CT chest today showing a suspicious pulmonary nodule. Radiology recommends pulmonology follow-up within 14 days. Track this. Source agent: Radiology Follow-Up Agent. Evidence: DiagnosticReport/ct-chest-001.
+```
 
-**On screen:** the agent's response panel shows the returned `HandoffContract` JSON (or rendered markdown). Highlight or zoom on:
-- `obligation.expected_specialty: "pulmonology"`
-- `obligation.due_in_days: 14`
-- `escalation.risk_level_if_overdue: "high"`
+**[Tool call surface shows: `create_handoff_contract`. Response panel shows the structured contract JSON.]**
 
----
-
-### 1:20 – 1:55 — The red moment: open loop detected (35 s)
-
-**Cue line in chat:**
-
-> *"It's been 21 days since the contract was created. Run check_loop_status with bundle="open" and as_of_days_after_creation=21."*
-
-The agent calls **`check_loop_status`**. LoopGuard's deterministic checker reads the synthetic FHIR bundle and finds no Appointment, no Communication.
-
-**Voice-over:**
-
-> "Twenty-one days have passed. LoopGuard runs a deterministic check against the patient's FHIR resources — and there's no Appointment, no Communication, no Task. The loop is at risk. Risk level: high. Days overdue: seven."
-
-**On screen:** agent reply showing:
-- `loop_status: "open_risk"` 🔴
-- `risk_level: "high"`
-- `missing_events`: Appointment, Communication
-- `risk_reasons`: "Follow-up overdue by 7 days", "Triggering event is abnormal imaging result"
-
-**Cue line:** *"Escalate this to the Care Coordinator Agent."*
-
-The agent calls **`escalate_open_loop`**. Audit receipt now shows `escalated: true`.
+> **Sai:** Behind the scenes, our MCP tool just called Claude to extract the obligation. The LLM read one English sentence and produced a typed FHIR-grounded contract — specialty pulmonology, due in fourteen days, escalation routed to a care coordinator. None of that was hard-coded. That's the AI Factor.
 
 ---
 
-### 1:55 – 2:30 — The green moment: loop closes (35 s)
+### 0:45 – 1:20 — The red moment (35s)
 
-**Cue line:**
+**[Ankit pastes:]**
 
-> *"The Scheduler Agent just booked the appointment. Re-check status with bundle="closed"."*
+```
+It's been 21 days since we logged the lung-nodule case. Has anything actually happened? Check against the open bundle.
+```
 
-The agent calls **`check_loop_status`** again, this time pointing at the closed-loop synthetic bundle (which has the Appointment + Communication). The deterministic checker resolves both closure conditions.
+**[Tool call: `check_loop_status`. Response shows `loop_status: open_risk`, `risk_level: high`, missing Appointment + Communication.]**
 
-**Voice-over:**
+> **Ankit:** Twenty-one days have passed. Our deterministic checker reads the patient's FHIR resources and finds no Appointment, no Communication. Loop is open and overdue.
 
-> "Now Maya has a booked pulmonology appointment and a patient communication record. LoopGuard re-checks against FHIR, both closure conditions resolve, and the loop closes. Risk drops to low. The audit receipt records what was recommended, what was checked, what was missing, what was escalated, and what finally closed it. That receipt is the artifact — a defensible trail every clinical workflow can produce."
+**[Ankit pastes:]**
 
-**On screen:**
-- `loop_status: "closed"` ✅
-- `closure_evidence`: `Appointment/pulm-appointment-001`, `Communication/patient-message-001`
-- Final `generate_loop_audit_receipt` output with `actual_closure: "Appointment/pulm-appointment-001"`, `escalated: true`
+```
+Show me everything still outstanding for synthetic-patient-123.
+```
 
-The visual punch: the status badge flips from red **Open Risk** to green **Loop Closed**.
+**[Tool call: `list_open_loops_for_patient` — a NEW tool. Returns the open contract.]**
 
----
+> **Sai:** That patient-scoped queue is one of the new tools we shipped — any coordinating agent can ask LoopGuard "what's still open for this patient?" without scanning the global list. It's how we make this primitive plug into a real care-coordination workflow.
 
-### 2:30 – 2:50 — Why this matters (20 s)
+**[Ankit pastes:]**
 
-**Voice-over:**
+```
+Hand off the lung-nodule case to a care coordinator. High priority.
+```
 
-> "Most agents in this marketplace will help you generate the next step. LoopGuard makes sure the next step actually happens. It plugs in via MCP — any healthcare agent can register an obligation with LoopGuard and get back a defensible audit trail. Five tools. SHARP-on-MCP compliant. Synthetic data only. That's it."
-
-**On screen:** end card with:
-- Five tool names
-- SHARP-on-MCP badge
-- GitHub link: `github.com/ankitlade12/loopguard`
+**[Tool call: `escalate_open_loop`. Response: `escalation_status: sent`.]**
 
 ---
 
-### 2:50 – 2:55 — Outro (5 s)
+### 1:20 – 1:55 — The green moment (35s)
 
-End card holds. Fade to black at 2:55.
+> **Ankit:** Now imagine the scheduler agent and patient communication agent each act on the escalation. The Appointment gets booked, the patient gets contacted.
+
+**[Ankit pastes:]**
+
+```
+The pulmonology appointment got booked and the patient was contacted. Re-check the lung-nodule loop against the closed bundle.
+```
+
+**[Tool call: `check_loop_status` again. Response flips to `loop_status: closed`, `closure_evidence` lists Appointment + Communication. The status badge in the UI flips red → green.]**
+
+> **Sai:** Same checker, same code path — the only thing that changed is the FHIR bundle now contains the closure resources. Risk drops to low. The loop closes.
+
+---
+
+### 1:55 – 2:25 — Chain-of-custody + audit receipt (30s)
+
+**[Ankit pastes:]**
+
+```
+Walk me through everything that's happened with the lung-nodule contract — the full chain of custody.
+```
+
+**[Tool call: `get_contract_history` — the second NEW tool. Response shows ordered events: created → status_checked (open_risk) → escalated → status_checked (closed).]**
+
+> **Ankit:** Four events, in order, append-only. Created, checked overdue, escalated, checked closed. That's the chain of custody — every action that touched this obligation, who triggered it, when.
+
+**[Ankit pastes:]**
+
+```
+I need the formal audit record for the lung-nodule contract.
+```
+
+**[Tool call: `generate_loop_audit_receipt`. Response shows status: closed, escalated: true, actual_closure: Appointment/pulm-appointment-001.]**
+
+> **Sai:** And the audit receipt is the artifact — what was recommended, what was checked, what was missing, what was escalated, and what actually closed it. That receipt is what makes the workflow-safety claim verifiable post-hoc. Most LLM-only systems can't offer that.
+
+---
+
+### 2:25 – 2:50 — Why this matters (25s)
+
+**[On screen: end card with seven tool names + "SHARP-on-MCP" badge + GitHub link]**
+
+> **Sai:** Most agents on the marketplace generate a recommendation. LoopGuard makes sure the next step actually happens. We're not the next clinical decision support system — we're the accountability layer the others can compose with.
+
+> **Ankit:** Seven MCP tools. SHARP-on-MCP compliant. Live SMART-on-FHIR path wired and unit-tested. Synthetic data only for the demo. Three patient scenarios end-to-end — lung nodule, hyperkalemia, postpartum hypertension. That's LoopGuard.
+
+---
+
+### 2:50 – 2:55 — Outro (5s)
+
+**[End card holds. Fade to black at 2:55.]**
 
 ---
 
@@ -139,29 +150,39 @@ End card holds. Fade to black at 2:55.
 - The `ANTHROPIC_API_KEY` value (only in Render's environment tab — don't open that tab on-camera)
 - The Devpost submission form mid-edit (record it after the project is in good shape)
 - Stack traces or 500 errors — if the demo breaks, stop, fix, restart the recording
+- Cmd+Tab to a terminal with `.env` open
 
 ## Things to emphasize verbally
 
-- **Synthetic data** — at least once, ideally twice ("synthetic patient", "synthetic FHIR")
-- **MCP server** + **SHARP-on-MCP** — the Stage One Technical Qualification gate evidence
-- **AI Factor**: the LLM does what regex can't — categorical mapping from English to FHIR-grounded structure
-- **Audit receipt** — the differentiator versus other "AI generates a thing" hackathon entries
+- **Synthetic data** — Sai mentions it explicitly in the close ("Synthetic data only for the demo")
+- **MCP server** + **SHARP-on-MCP** — both named in Ankit's close
+- **AI Factor** — Sai's "the LLM read one English sentence and produced a typed FHIR-grounded contract" is the load-bearing line
+- **Audit receipt + chain of custody** — the differentiator versus other "AI generates a thing" hackathon entries
 
 ## Backup plan if Prompt Opinion misbehaves
 
-If during recording the Prompt Opinion UI hangs or the MCP server cold-starts mid-take:
+If the Prompt Opinion UI hangs or the MCP server cold-starts mid-take:
 1. Stop the recording
-2. Hit `curl $SERVICE_URL/health` to confirm the service is up
-3. Restart the agent conversation
+2. Hit `curl https://loopguard.onrender.com/health` to confirm the service is up
+3. Refresh Prompt Opinion, start a new chat session (carries no state baggage)
 4. Re-record from the last clean cue line
 
-If Prompt Opinion completely fails during the recording window:
-- Fallback: record the same flow via the local Streamlit dashboard (Phase 7 — wired to the same FastAPI backend) + show the live MCP server responding to a `curl` against `https://loopguard-<hash>.onrender.com/mcp`. This satisfies the "functioning project" clause even if not "inside Prompt Opinion." Submit anyway — judging usually accepts a documented platform issue.
+If Prompt Opinion completely fails for hours:
+- Fallback: record the same flow via `curl` against `https://loopguard.onrender.com/mcp` plus the local FastAPI test surface, and document the platform issue in the Devpost write-up. Submit anyway — judging usually accepts a documented platform issue.
 
 ## Editing notes
 
 - **No copyrighted music.** Hackathon rules forbid unlicensed third-party trademarks/music. Use silent or royalty-free background only.
-- **Captions.** Add subtitles for the voice-over so judges scrubbing through can read along.
-- **Cuts:** between the four major beats (0:20 / 0:50 / 1:55 / 2:30) the screen-recording can be lightly trimmed. Keep the agent-call → agent-response moments tight.
+- **Captions.** Add subtitles for both voices so judges scrubbing through can read along; label each line "Ankit" vs "Sai" in the captions.
+- **Cuts:** between the six beats (0:15 / 0:45 / 1:20 / 1:55 / 2:25) the screen-recording can be lightly trimmed to drop tool-call latency. Keep the prompt-paste → response moments tight.
 - **Resolution:** 1080p minimum.
 - **Hosting:** YouTube unlisted is fine (rules require YouTube/Vimeo/Youku, public or unlisted both qualify).
+
+## Bonus B-roll (not required, useful if you have time)
+
+If you want to show range, after the main 3-min cut you can record an unlisted longer follow-up (5-10 min) showing:
+
+- The same red→green flow on the **critical lab** scenario (synthetic-patient-456 / hyperkalemia → Task + Communication closure)
+- The same red→green flow on the **postpartum HTN** scenario (synthetic-patient-987 / severe-range BP → Appointment + Communication closure)
+
+These prove the closure rules are obligation-type-agnostic, not just for radiology follow-ups. Use the prompts in `docs/test-prompts.md` "Bonus" section.

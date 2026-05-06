@@ -61,9 +61,10 @@ If both checks succeed, the server is live and SHARP-compliant.
 | API Key Header Value | (paste `LOOPGUARD_API_KEY` from step 1.6)          |
 
 4. Click **Continue**. Prompt Opinion runs an `initialize` call to discover the tool list.
-5. If registration succeeds, LoopGuard appears in the MCP Servers list with the five tools
+5. If registration succeeds, LoopGuard appears in the MCP Servers list with the seven tools
    (`create_handoff_contract`, `check_loop_status`, `find_missing_closure_events`,
-   `escalate_open_loop`, `generate_loop_audit_receipt`).
+   `escalate_open_loop`, `generate_loop_audit_receipt`, `list_open_loops_for_patient`,
+   `get_contract_history`).
 
 ## 4. Smoke-test from inside Prompt Opinion
 

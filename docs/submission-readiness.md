@@ -87,36 +87,48 @@ If the agent's reply is slow, you'll lose the budget. Two mitigations:
 
 ---
 
-## 4. The canonical demo cues (paste-ready)
+## 4. The canonical demo cues (paste-ready, plain English)
 
-Use these exact strings in the chat. Don't improvise — the agent's reply quality is consistent with these phrasings.
-
-```
-[Cue 1 — create]
-Use the LoopGuard create_handoff_contract tool to register a contract for synthetic-patient-123. Recommendation: "Suspicious pulmonary nodule on CT chest. Pulmonology follow-up recommended within 14 days." Source agent is "Radiology Follow-Up Agent". Evidence is DiagnosticReport/ct-chest-001.
-```
+Use these exact strings in the chat. They are written as a clinician/coordinator would speak — the LoopGuard Demo Agent's LLM picks the right MCP tool. **We never name the tool in the prompt.** This is the AI Factor working visibly on screen.
 
 ```
-[Cue 2 — open / red]
-Now run check_loop_status on that contract. bundle="open" and as_of_days_after_creation=21.
+[Cue 1 — create the contract]
+Patient synthetic-patient-123 had a CT chest today showing a suspicious pulmonary nodule. Radiology recommends pulmonology follow-up within 14 days. Track this. Source agent: Radiology Follow-Up Agent. Evidence: DiagnosticReport/ct-chest-001.
 ```
 
 ```
-[Cue 3 — escalate]
-Escalate this loop. risk_level "high", route to "Care Coordinator Agent".
+[Cue 2 — open / red, day 21]
+It's been 21 days since we logged the lung-nodule case. Has anything actually happened? Check against the open bundle.
 ```
 
 ```
-[Cue 4 — closed / green]
-Re-run check_loop_status on the same contract with bundle="closed".
+[Cue 3 — patient queue (NEW tool — list_open_loops_for_patient)]
+Show me everything still outstanding for synthetic-patient-123.
 ```
 
 ```
-[Cue 5 — audit receipt]
-Generate the LoopGuard audit receipt for the contract.
+[Cue 4 — escalate]
+Hand off the lung-nodule case to a care coordinator. High priority.
 ```
 
-The contract id from cue 1 is auto-generated (UUID). The agent will reference it correctly across cues 2-5 because the chat session carries memory.
+```
+[Cue 5 — closed / green]
+The pulmonology appointment got booked and the patient was contacted. Re-check the lung-nodule loop against the closed bundle.
+```
+
+```
+[Cue 6 — chain of custody (NEW tool — get_contract_history)]
+Walk me through everything that's happened with the lung-nodule contract — the full chain of custody.
+```
+
+```
+[Cue 7 — audit receipt]
+I need the formal audit record for the lung-nodule contract.
+```
+
+The contract id from cue 1 is auto-generated. The agent references it correctly across cues 2–7 because the chat session carries memory — you never need to copy/paste the UUID.
+
+**For the canonical 3-min recording**, drop cues 3 and 6 if you're tight on time. Cues 1, 2, 4, 5, 7 are the original red→green five-tool path. Cues 3 and 6 add the two newer tools (patient queue + chain of custody) and bring the showcase to seven tools — strongly recommended for differentiation but they cost ~30 extra seconds of demo time.
 
 ---
 
@@ -245,15 +257,15 @@ Skip if time-pressed; the demo video carries the submission.
 The MCP Servers and A2A Agents pages show "You need to enable publishing on your subscription in order to publish your..."
 
 **Status as of submission readiness:**
-- ✅ Both MCP server AND A2A agent are configured + visible in Marketplace Studio
-- ✅ MCP server status: "Published"
-- ✅ Discoverable + invokable from inside Prompt Opinion (verified live with red→green demo)
+- ✅ Both MCP server AND A2A agent stub are configured + visible in Marketplace Studio
+- ✅ MCP server status: "Published" — 7 tools (5 originals + 2 added in the final slice: `list_open_loops_for_patient`, `get_contract_history`)
+- ✅ Discoverable + invokable from inside Prompt Opinion (verified live: all 7 tools called end-to-end in the LoopGuard Demo Agent, including the two new ones and red→green flows on the lung-nodule, hyperkalemia, and postpartum-HTN scenarios)
 - ⚠️ Public-marketplace publish button greyed out (subscription gated)
 - ❓ Discord question pending: does the literal rule "discovered and invoked within the platform" require public listing, or is in-platform discoverability sufficient?
 
 **Submission strategy:**
 1. Document the situation explicitly in Devpost write-up (paragraph in `devpost-submission.md`)
-2. Show the "Published" status + 5-tool invocation in the demo video
+2. Show the "Published" status + 7-tool invocation in the demo video
 3. Submit. If a judge needs more, they'll reach out; we have a clear story
 
 **If Discord answers before submission:**
@@ -283,14 +295,17 @@ Once you click Submit on Devpost:
 □ /mcp initialize → SHARP under capabilities.extensions, 8 scopes, Patient.rs required
 □ Bad key → 401
 □ Server warmed (curl /health twice, second under 500ms)
+□ Render dyno restarted within last hour (in-memory contract store empty for clean queue demo)
 □ Browser: full screen, DND on, no notifications, clean profile
 □ Prompt Opinion: General Chat OFF, LoopGuard Demo Agent active, Show Tool calls ON
-□ Recording started, voice-over draft printed
-□ Cue 1 — create_handoff_contract → contract_id received
-□ Cue 2 — check_loop_status open=21d → loop_status: open_risk 🔴
-□ Cue 3 — escalate_open_loop → escalation_status: sent
-□ Cue 4 — check_loop_status closed → loop_status: closed 🟢
-□ Cue 5 — audit_receipt → status: closed, escalated: true
+□ Recording started, Ankit on prompts, Sai on narration (or solo single-voice)
+□ Cue 1 — create lung-nodule contract → contract_id received
+□ Cue 2 — check at day 21 against open bundle → loop_status: open_risk 🔴
+□ Cue 3 — list open loops for patient-123 → returns the lung-nodule contract
+□ Cue 4 — escalate to care coordinator → escalation_status: sent
+□ Cue 5 — re-check against closed bundle → loop_status: closed 🟢
+□ Cue 6 — get contract history → ordered events visible
+□ Cue 7 — audit receipt → status: closed, escalated: true
 □ Recording stopped, file <3 min, exported MP4
 □ Uploaded to YouTube (unlisted)
 □ URL copied
