@@ -3,10 +3,7 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
-        # Preserve the canonical product spec verbatim (markdown line breaks use trailing spaces).
-        exclude: '^LoopGuard_Project_Idea\.md$'
       - id: end-of-file-fixer
-        exclude: '^LoopGuard_Project_Idea\.md$'
       - id: check-yaml
       - id: check-toml
       - id: check-json

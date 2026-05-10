@@ -256,7 +256,7 @@ def _score_risk(
     total_count: int,
     clinical_trigger_type: str,
 ) -> RiskLevel:
-    """Transparent rule-based risk scoring. Mirrors LoopGuard_Project_Idea.md §628."""
+    """Transparent rule-based risk scoring."""
     if loop_status == "closed":
         return "low"
     if is_overdue:

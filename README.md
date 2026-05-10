@@ -24,8 +24,6 @@ LoopGuard ships as an MCP server (`loopguard-mcp`) with seven tools:
 6. **`list_open_loops_for_patient`** — enumerates every contract whose latest closure check is not `closed` for a given patient. Lets a coordinating agent ask "what's still open for this patient?" without scanning the full contract list.
 7. **`get_contract_history`** — returns the full audit trail for a contract (created → every closure check → escalations, oldest first). Powers chain-of-custody views.
 
-See `LoopGuard_Project_Idea.md` for the full tool I/O specifications.
-
 ## Synthetic data scope
 
 > LoopGuard runs entirely on synthetic FHIR data. It does not connect to live FHIR servers, does not ingest real patient records (PHI or de-identified), and does not provide diagnostic or treatment recommendations to real users. It is a workflow-safety layer that verifies whether expected downstream FHIR resources exist for a given recommendation.
@@ -57,31 +55,13 @@ Copy `.env.example` to `.env` and fill in either `ANTHROPIC_API_KEY` or `GEMINI_
 
 ## Repo layout
 
-High-level:
-
-- `LoopGuard_Project_Idea.md` — canonical product + build spec
-- `docs/` — demo script, Devpost submission text, deploy playbook, test prompts, submission-readiness checklist
-- `docs/plans/` — task-level implementation plans (one per logical PR)
 - `backend/` — FastAPI app, MCP server, FHIR client (synthetic + live SMART-on-FHIR), contract store
 - `frontend/` — optional Next.js shell (only if the Next.js path is chosen)
 - `scripts/` — bundle loaders + type-gen utilities
 
-## Implementation roadmap
-
-Eight phases:
-
-1. **Phase 1 — Foundation** — repo skeleton, FastAPI route stubs, Pydantic models, synthetic bundles
-2. **Phase 2 — Synthetic FHIR Bundles + Handoff Contract Schema**
-3. **Phase 3 — Obligation Extractor (LLM)**
-4. **Phase 4 — Closure Checker + Risk Scorer**
-5. **Phase 5 — MCP Tools**
-6. **Phase 6 — A2A Agent Simulation**
-7. **Phase 7 — Demo Dashboard**
-8. **Phase 8 — Demo Video**
-
 ## Hackathon
 
-Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). The project is published to the Prompt Opinion Marketplace as an MCP server with seven tools — see [`docs/devpost-submission.md`](docs/devpost-submission.md) for the full submission text and [`docs/submission-readiness.md`](docs/submission-readiness.md) for the deliverables checklist.
+Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). Published to the Prompt Opinion Marketplace as an MCP server with seven tools.
 
 ## License
 
