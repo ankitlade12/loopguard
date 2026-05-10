@@ -57,21 +57,21 @@ Copy `.env.example` to `.env` and fill in either `ANTHROPIC_API_KEY` or `GEMINI_
 
 ## Repo layout
 
-See `.claude/claude.md` for the full directory map and architecture principles. High-level:
+High-level:
 
 - `LoopGuard_Project_Idea.md` — canonical product + build spec
-- `.claude/` — Claude Code project context + known-issues log
+- `docs/` — demo script, Devpost submission text, deploy playbook, test prompts, submission-readiness checklist
 - `docs/plans/` — task-level implementation plans (one per logical PR)
-- `backend/` — FastAPI app, MCP server, agents, FHIR client, contract store, dashboard
-- `frontend/` — optional Next.js shell (only if the Next.js path is chosen in Phase 1 Task 10)
+- `backend/` — FastAPI app, MCP server, FHIR client (synthetic + live SMART-on-FHIR), contract store
+- `frontend/` — optional Next.js shell (only if the Next.js path is chosen)
 - `scripts/` — bundle loaders + type-gen utilities
 
 ## Implementation roadmap
 
-Phased per `.claude/claude.md` "Implementation Phases":
+Eight phases:
 
-1. **Phase 1 — Foundation** — repo skeleton, FastAPI route stubs, Pydantic models, synthetic bundles _(in progress — see `docs/plans/2026-05-04-phase-1-foundation-plan.md`)_
-2. **Phase 2 — Synthetic FHIR Bundles + Handoff Contract Schema deepening**
+1. **Phase 1 — Foundation** — repo skeleton, FastAPI route stubs, Pydantic models, synthetic bundles
+2. **Phase 2 — Synthetic FHIR Bundles + Handoff Contract Schema**
 3. **Phase 3 — Obligation Extractor (LLM)**
 4. **Phase 4 — Closure Checker + Risk Scorer**
 5. **Phase 5 — MCP Tools**
@@ -81,7 +81,7 @@ Phased per `.claude/claude.md` "Implementation Phases":
 
 ## Hackathon
 
-Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). The project will be published to the Prompt Opinion Marketplace as either an MCP server (the seven LoopGuard tools) or an A2A-enabled agent — see `.claude/claude.md` "Hackathon Submission Requirements" for the deliverables checklist.
+Submission to **Agents Assemble — The Healthcare AI Endgame** on Devpost (deadline **2026-05-11, 11:00 PM EDT**). The project is published to the Prompt Opinion Marketplace as an MCP server with seven tools — see [`docs/devpost-submission.md`](docs/devpost-submission.md) for the full submission text and [`docs/submission-readiness.md`](docs/submission-readiness.md) for the deliverables checklist.
 
 ## License
 
