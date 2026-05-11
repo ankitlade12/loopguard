@@ -318,7 +318,8 @@ The canonical demo runs as a 7-beat dialogue inside the **Prompt Opinion Launchp
 ```
 1. Patient synthetic-patient-123 had a CT chest today showing a suspicious pulmonary
    nodule. Radiology recommends pulmonology follow-up within 14 days. Track this.
-   Source agent: Radiology Follow-Up Agent. Evidence: DiagnosticReport/ct-chest-001.
+   Source agent: Radiology Follow-Up Agent.
+   Evidence: DiagnosticReport/ct-chest-001.
 
 2. It's been 21 days since we logged the lung-nodule case. Has anything actually
    happened? Check against the open bundle.
