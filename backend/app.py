@@ -25,7 +25,7 @@ from backend.config import settings
 from backend.contracts.llm_client import ExtractorError
 from backend.mcp.auth import McpAuthMiddleware
 from backend.mcp.server import loopguard_mcp_server
-from backend.routes import audit_receipt, contracts, escalate, status
+from backend.routes import admin, audit_receipt, contracts, escalate, status
 
 logger = logging.getLogger("loopguard")
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
@@ -95,6 +95,7 @@ app.include_router(contracts.router)
 app.include_router(status.router)
 app.include_router(escalate.router)
 app.include_router(audit_receipt.router)
+app.include_router(admin.router)
 
 # Mount the MCP server LAST so its catch-all route doesn't shadow the REST endpoints above.
 app.mount("/mcp", loopguard_mcp_server.streamable_http_app())
