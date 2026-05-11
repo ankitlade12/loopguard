@@ -309,7 +309,7 @@ curl -sL -X POST https://loopguard.onrender.com/mcp \
 
 ## Demo Flow
 
-The canonical demo runs as a 6-beat dialogue inside the **Prompt Opinion Launchpad**, paste each prompt in turn into the LoopGuard Demo Agent. Prompts are deliberately plain English — the LLM picks the right MCP tool. We never name the tool in the prompt.
+The canonical demo runs as a 7-beat dialogue inside the **Prompt Opinion Launchpad**, paste each prompt in turn into the LoopGuard Demo Agent. Prompts are deliberately plain English — the LLM picks the right MCP tool. We never name an MCP tool in the prompt; the LLM routes to one of the seven based on intent.
 
 ```
 1. Patient synthetic-patient-123 had a CT chest today showing a suspicious pulmonary
