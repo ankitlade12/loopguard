@@ -52,3 +52,6 @@ Thumbs.db
 
 # uv
 .uv/
+
+# Demo screenshots / diagrams — kept locally for Devpost upload only
+docs/screenshots/

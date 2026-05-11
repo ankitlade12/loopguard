@@ -23,7 +23,7 @@ LoopGuard is an A2A/MCP healthcare agent that turns every AI-generated clinical 
 - **Three patient scenarios end-to-end** — lung nodule (Appointment-based closure), hyperkalemia (Task-based closure), postpartum HTN (Communication-based closure). All with full red→green bundles.
 - **SHARP-on-MCP compliant** — `ai.promptopinion/fhir-context` capability declared at `initialize` with 8 SMART scopes, `patient/Patient.rs` required.
 - **Synthetic data only for the demo** — every fixture carries the FHIR `v3-ActReason / HTEST` tag. Zero real PHI in code, fixtures, or video.
-- **116 tests, mypy strict, ruff clean** — including 11 dedicated tests for the live FHIR path using `httpx.MockTransport`.
+- **120 tests, mypy strict, ruff clean** — including 11 dedicated tests for the live FHIR path using `httpx.MockTransport`.
 
 ## Live Deployment
 
@@ -162,7 +162,7 @@ graph TB
 | **FHIR (live)** | httpx async client | `Patient/{id}/$everything` via SHARP-injected bearer |
 | **Storage** | In-memory dict + history list | Demo-scoped; production target is Postgres |
 | **Lint / Type** | ruff + ruff-format + mypy strict | Pre-commit gated on every commit |
-| **Testing** | pytest + pytest-asyncio (116 tests) | unit / integration / contract tiers |
+| **Testing** | pytest + pytest-asyncio (120 tests) | unit / integration / contract tiers |
 | **Deploy** | Render free tier (auto-deploy from `main`) | One web service serves REST + MCP |
 | **Package mgmt** | uv | Reproducible installs from `pyproject.toml` |
 
@@ -287,7 +287,7 @@ The MCP endpoint is at `http://localhost:8000/mcp` (Streamable HTTP).
 ### Reproducible Testing
 
 ```bash
-# Full suite (116 tests, ~150ms)
+# Full suite (120 tests, ~150ms)
 uv run pytest -q
 
 # Just the unit tier
@@ -305,6 +305,10 @@ curl -sL -X POST https://loopguard.onrender.com/mcp \
   -H "Accept: application/json,text/event-stream" \
   -H "X-LoopGuard-API-Key: $LOOPGUARD_API_KEY" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1.0"}}}'
+
+# Wipe the in-memory contract store between demo rehearsals (idempotent, API-key gated)
+curl -X POST https://loopguard.onrender.com/admin/reset \
+  -H "X-LoopGuard-API-Key: $LOOPGUARD_API_KEY"
 ```
 
 ## Demo Flow
@@ -386,7 +390,8 @@ loopguard/
 │   │   ├── contracts.py                # POST /api/contracts, GET /api/contracts/{id}
 │   │   ├── status.py                   # GET /api/contracts/{id}/status
 │   │   ├── escalate.py                 # POST /api/contracts/{id}/escalate
-│   │   └── audit_receipt.py            # GET /api/contracts/{id}/audit-receipt
+│   │   ├── audit_receipt.py            # GET /api/contracts/{id}/audit-receipt
+│   │   └── admin.py                    # POST /admin/reset — wipe demo state between runs
 │   ├── mcp/
 │   │   ├── server.py                   # FastMCP server with 7 tools
 │   │   ├── auth.py                     # API-key middleware
@@ -404,7 +409,7 @@ loopguard/
 │   │   ├── resources.py                # typed Pydantic shapes for the FHIR subset
 │   │   └── synthetic_bundles/          # HTEST-tagged R4 Bundles
 │   ├── agents/                         # reserved for Phase 6 A2A (not yet wired)
-│   └── tests/                          # 116 tests across unit / integration / contract
+│   └── tests/                          # 120 tests across unit / integration / contract
 ├── scripts/                            # bundle loaders + type-gen utilities
 ├── pyproject.toml                      # Python deps + tool config
 ├── Makefile                            # setup / test / lint / dev
